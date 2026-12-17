@@ -53,18 +53,27 @@
         </div>
         <div class="toolbar-inline">
           <select id="sat-preset" class="control-select" aria-label="Satellite mission preset">
+            <option value="all" selected>🌐 All Orbits &amp; All Satellites (LEO + MEO + GEO · 8 Sats)</option>
+            <option value="leo">🛰️ All LEO Satellites (ISS, Starlink, RazakSAT, NOAA-20, Tiangong)</option>
+            <option value="meo">🧭 All MEO Navigation (GPS III, Galileo)</option>
+            <option value="geo">📡 GEO Over Malaysia (MEASAT-3d · 91.5°E)</option>
             <option value="iss">ISS — International Space Station (LEO 420 km · 51.6°)</option>
+            <option value="starlink">Starlink — Broadband LEO Shell (550 km · 53.0°)</option>
             <option value="razak">RazakSAT-EO — Malaysia Near-Equatorial (LEO 685 km · 9.0°)</option>
             <option value="noaa">NOAA-20 — Sun-Synchronous Weather (LEO 830 km · 98.7°)</option>
-            <option value="gps">GPS III — Navigation Constellation (MEO 20,200 km · 55°)</option>
+            <option value="tiangong">Tiangong CSS — Space Station (LEO 390 km · 41.5°)</option>
+            <option value="gps">GPS III — US Navigation (MEO 20,200 km · 55.0°)</option>
+            <option value="galileo">Galileo — EU Navigation (MEO 23,222 km · 56.0°)</option>
             <option value="measat">MEASAT-3d — Malaysia Geostationary (GEO 35,786 km · 91.5°E)</option>
           </select>
+          <button id="btn-all-orbits" class="btn btn-ghost">All Sats (8)</button>
           <button id="orbit-play" class="btn btn-primary">Pause Orbit</button>
         </div>
       </div>
 
       <div class="card">
-        <div class="sliders-grid-4">
+        <div class="sat-chip-bar" id="sat-toggle-bar" aria-label="Toggle individual satellites"></div>
+        <div class="sliders-grid-4" style="margin-top:12px">
           <label class="slider-field">
             <div class="slider-label"><span>Altitude (h)</span><strong class="mono cyan-txt" id="orb-alt-val">420 km</strong></div>
             <input id="orb-alt" type="range" min="250" max="35786" step="50" value="420" />
@@ -142,7 +151,16 @@
             <h3>Shah Alam Ground-Station Pass Elevation Graph (Next 3 Hours)</h3>
             <span class="muted small">Green shaded zones indicate usable communication windows above 10° minimum elevation mask (AOS → Max El → LOS)</span>
           </div>
-          <span class="mono small muted" id="pass-summary">Max Elevation: 0°</span>
+          <div class="toolbar-inline">
+            <div id="all-orbit-legend" class="orbit-legend hidden">
+              <span><i class="ldot" style="background:#38bdf8"></i>ISS</span>
+              <span><i class="ldot" style="background:#34d399"></i>RazakSAT</span>
+              <span><i class="ldot" style="background:#a78bfa"></i>NOAA-20</span>
+              <span><i class="ldot" style="background:#fb923c"></i>GPS III</span>
+              <span><i class="ldot" style="background:#facc15"></i>MEASAT-3d</span>
+            </div>
+            <span class="mono small muted" id="pass-summary">Max Elevation: 0°</span>
+          </div>
         </div>
         <canvas id="elevation-graph-canvas" width="1120" height="190" class="full-canvas"></canvas>
       </div>

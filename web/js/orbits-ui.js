@@ -1,6 +1,7 @@
 /**
- * 3D Space Orbit Visualizer (Draggable Earth Globe + Orbital Rings),
+ * 3D Space Orbit Visualizer (Draggable Earth Globe + Multi-Shell Orbital Rings),
  * 2D World & Malaysia (Shah Alam) Ground-Track Map, and 3-Hour Elevation Pass Graph.
+ * Supports All Orbits & All 8 Satellites (LEO + MEO + GEO) + per-satellite toggles.
  */
 
 const R_EARTH = 6371;
@@ -9,28 +10,26 @@ const OMEGA_E = 7.2921159e-5;
 const SHAH_ALAM = { lat: 3.0738, lon: 101.5183, name: "Shah Alam, MY" };
 
 const SAT_PRESETS = {
-  iss: { name: "ISS", alt: 420, inc: 51.6, raan: 101.5, color: "#38bdf8" },
-  razak: { name: "RazakSAT-EO", alt: 685, inc: 9.0, raan: 101.5, color: "#34d399" },
-  noaa: { name: "NOAA-20", alt: 830, inc: 98.7, raan: 101.5, color: "#a78bfa" },
-  gps: { name: "GPS III", alt: 20200, inc: 55.0, raan: 101.5, color: "#f59e0b" },
-  measat: { name: "MEASAT-3d", alt: 35786, inc: 0.1, raan: 91.5, color: "#fbbf24" },
+  iss: { name: "ISS", regime: "LEO", alt: 420, inc: 51.6, raan: 101.5, phaseOffset: 0, color: "#38bdf8" },
+  starlink: { name: "Starlink", regime: "LEO", alt: 550, inc: 53.0, raan: 138.0, phaseOffset: 1650, color: "#60a5fa" },
+  razak: { name: "RazakSAT", regime: "LEO", alt: 685, inc: 9.0, raan: 101.5, phaseOffset: 900, color: "#34d399" },
+  noaa: { name: "NOAA-20", regime: "LEO", alt: 830, inc: 98.7, raan: 101.5, phaseOffset: 2400, color: "#a78bfa" },
+  tiangong: { name: "Tiangong", regime: "LEO", alt: 390, inc: 41.5, raan: 74.0, phaseOffset: 3100, color: "#f472b6" },
+  gps: { name: "GPS III", regime: "MEO", alt: 20200, inc: 55.0, raan: 101.5, phaseOffset: 6500, color: "#fb923c" },
+  galileo: { name: "Galileo", regime: "MEO", alt: 23222, inc: 56.0, raan: 215.0, phaseOffset: 14200, color: "#2dd4bf" },
+  measat: { name: "MEASAT-3d", regime: "GEO", alt: 35786, inc: 0.1, raan: 91.5, phaseOffset: 0, color: "#facc15" },
 };
 
-// Lightweight stylized world continent outlines [lon, lat] for crisp zero-dependency 2D & 3D rendering
+const ALL_KEYS = Object.keys(SAT_PRESETS);
+
 const CONTINENTS = [
-  // Peninsular Malaysia & Sumatra / Borneo / Java (extra detail for SE Asia!)
   [[99.8,6.5],[102.2,6.2],[103.8,1.3],[102.2,2.1],[100.3,4.8],[99.8,6.5]],
   [[109.0,1.5],[114.5,4.2],[118.8,5.8],[117.5,1.0],[114.8,-3.2],[110.2,-2.5],[109.0,1.5]],
   [[95.3,5.5],[99.5,2.2],[105.5,-5.8],[103.5,-5.2],[97.5,1.0],[95.3,5.5]],
-  // Eurasia
   [[-9,37],[0,43],[12,45],[28,41],[42,42],[56,26],[68,24],[77,8],[88,22],[100,14],[108,21],[121,31],[130,35],[142,45],[165,64],[130,72],[85,73],[42,68],[15,69],[4,52],[-9,43],[-9,37]],
-  // Africa
   [[-17,15],[-5,35],[11,37],[32,31],[43,12],[51,11],[40,-10],[33,-26],[20,-35],[12,-16],[9,4],[-8,5],[-17,15]],
-  // Australia
   [[114,-22],[129,-14],[142,-11],[153,-28],[147,-38],[135,-34],[115,-34],[114,-22]],
-  // North America
   [[-166,65],[-138,60],[-124,49],[-117,32],[-104,19],[-84,10],[-82,25],[-75,36],[-60,46],[-65,60],[-95,68],[-135,70],[-166,65]],
-  // South America
   [[-79,9],[-62,10],[-35,-6],[-40,-22],[-58,-38],[-68,-54],[-75,-46],[-71,-18],[-81,-4],[-79,9]],
 ];
 
@@ -51,7 +50,6 @@ function footprintKm(alt, minElDeg = 10) {
 }
 
 function subSatPoint(alt, incDeg, raanDeg, tSec) {
-  // Geostationary special lock near raanDeg longitude
   if (alt >= 35500 && incDeg < 1.0) {
     return { lat: Math.sin((2 * Math.PI * tSec) / 86164) * incDeg, lon: raanDeg };
   }
@@ -88,6 +86,9 @@ function elevationDeg(satLat, satLon, alt) {
 
 export function initOrbitsLab() {
   const presetSel = document.getElementById("sat-preset");
+  const allBtn = document.getElementById("btn-all-orbits");
+  const chipBar = document.getElementById("sat-toggle-bar");
+  const allLegend = document.getElementById("all-orbit-legend");
   const altSlider = document.getElementById("orb-alt");
   const incSlider = document.getElementById("orb-inc");
   const raanSlider = document.getElementById("orb-raan");
@@ -115,9 +116,8 @@ export function initOrbitsLab() {
   const mapCanvas = document.getElementById("groundtrack-canvas");
   const elevCanvas = document.getElementById("elevation-graph-canvas");
 
-  // 3D Globe camera angles centered on Malaysia (~101.5°E)
   let yaw = (-101.5 * Math.PI) / 180;
-  let pitch = 0.24;
+  let pitch = 0.28;
   let dragging = false;
   let lastMouse = null;
 
@@ -135,7 +135,7 @@ export function initOrbitsLab() {
     dragging = false;
   });
 
-  const stars3D = Array.from({ length: 85 }, () => ({
+  const stars3D = Array.from({ length: 95 }, () => ({
     x: Math.random() * globeCanvas.width,
     y: Math.random() * globeCanvas.height,
     r: 0.5 + Math.random() * 1.2,
@@ -144,49 +144,140 @@ export function initOrbitsLab() {
 
   let simTimeSec = 0;
   let running = true;
-  let trackCache = [];
+  let selectedKeys = new Set(ALL_KEYS);
+  let customSingle = false;
+  let activeSats = [];
 
-  function getParams() {
-    const alt = parseFloat(altSlider.value);
-    const inc = parseFloat(incSlider.value);
-    const raan = parseFloat(raanSlider.value);
-    const warp = parseFloat(warpSlider.value);
-    const regime = alt < 2000 ? "LEO" : alt < 35000 ? "MEO" : "GEO";
-    return { alt, inc, raan, warp, regime };
+  function renderChips() {
+    chipBar.innerHTML = "";
+    const quickGroups = [
+      { id: "all", label: "All Sats (8)" },
+      { id: "leo", label: "LEO" },
+      { id: "meo", label: "MEO" },
+      { id: "geo", label: "GEO" },
+    ];
+    for (const g of quickGroups) {
+      const btn = document.createElement("button");
+      const isMatch =
+        (g.id === "all" && selectedKeys.size === ALL_KEYS.length) ||
+        (g.id === "leo" && selectedKeys.size === 5 && [...selectedKeys].every((k) => SAT_PRESETS[k].regime === "LEO")) ||
+        (g.id === "meo" && selectedKeys.size === 2 && [...selectedKeys].every((k) => SAT_PRESETS[k].regime === "MEO")) ||
+        (g.id === "geo" && selectedKeys.size === 1 && selectedKeys.has("measat"));
+      btn.className = "sat-chip" + (isMatch ? " active" : "");
+      btn.textContent = g.label;
+      btn.addEventListener("click", () => {
+        presetSel.value = g.id;
+        applySelection(g.id);
+      });
+      chipBar.appendChild(btn);
+    }
+
+    // Individual satellite toggles
+    for (const key of ALL_KEYS) {
+      const s = SAT_PRESETS[key];
+      const btn = document.createElement("button");
+      btn.className = "sat-chip" + (selectedKeys.has(key) ? " active" : "");
+      btn.innerHTML = `<i class="ldot" style="background:${s.color}"></i>${s.name}`;
+      btn.title = `Toggle ${s.name} (${s.regime} · ${s.alt} km)`;
+      btn.addEventListener("click", () => {
+        customSingle = false;
+        if (selectedKeys.has(key) && selectedKeys.size > 1) {
+          selectedKeys.delete(key);
+        } else {
+          selectedKeys.add(key);
+        }
+        syncDropdown();
+        rebuildTracks();
+      });
+      chipBar.appendChild(btn);
+    }
   }
 
-  function rebuildTrack() {
-    const p = getParams();
-    altVal.textContent = `${Math.round(p.alt).toLocaleString()} km`;
-    incVal.textContent = `${p.inc.toFixed(1)}°`;
-    raanVal.textContent = `${p.raan.toFixed(1)}°`;
-    warpVal.textContent = `${p.warp}×`;
+  function syncDropdown() {
+    if (selectedKeys.size === ALL_KEYS.length) presetSel.value = "all";
+    else if (selectedKeys.size === 1) presetSel.value = [...selectedKeys][0];
+    else if ([...selectedKeys].every((k) => SAT_PRESETS[k].regime === "LEO") && selectedKeys.size === 5) presetSel.value = "leo";
+    else if ([...selectedKeys].every((k) => SAT_PRESETS[k].regime === "MEO") && selectedKeys.size === 2) presetSel.value = "meo";
+  }
 
-    const Tmin = periodSec(p.alt) / 60;
-    kpiRegime.textContent = p.regime;
-    globeBadge.textContent = `${p.regime} · ${Math.round(p.alt).toLocaleString()} km`;
-    kpiPeriod.textContent = `T = ${Tmin.toFixed(1)} min`;
-    kpiVel.textContent = `${orbitVel(p.alt).toFixed(2)} km/s`;
-    kpiFoot.textContent = `${Math.round(footprintKm(p.alt)).toLocaleString()} km`;
-
-    // Precompute 180-minute ground track & elevation profile
-    trackCache = [];
-    let maxEl = -90;
-    let visCount = 0;
-    const N = 240;
-    for (let i = 0; i <= N; i++) {
-      const tMin = (i / N) * 180;
-      const pt = subSatPoint(p.alt, p.inc, p.raan, tMin * 60);
-      const el = elevationDeg(pt.lat, pt.lon, p.alt);
-      if (el > maxEl) maxEl = el;
-      if (el >= 10) visCount++;
-      trackCache.push({ tMin, lat: pt.lat, lon: pt.lon, el });
+  function getActiveSatSpecs() {
+    if (customSingle && selectedKeys.size === 1) {
+      const k = [...selectedKeys][0];
+      const pr = SAT_PRESETS[k] || SAT_PRESETS.iss;
+      return [{
+        ...pr,
+        key: k,
+        alt: parseFloat(altSlider.value),
+        inc: parseFloat(incSlider.value),
+        raan: parseFloat(raanSlider.value),
+        phaseOffset: 0,
+      }];
     }
-    passSummary.textContent = `3-Hr Max Elevation: ${maxEl.toFixed(1)}° · Visible Time (>10°): ${((visCount / N) * 100).toFixed(1)}%`;
+    return ALL_KEYS.filter((k) => selectedKeys.has(k)).map((k) => ({ ...SAT_PRESETS[k], key: k }));
+  }
+
+  function rebuildTracks() {
+    const warp = parseFloat(warpSlider.value);
+    warpVal.textContent = `${warp}×`;
+    renderChips();
+
+    const specs = getActiveSatSpecs();
+    const multi = specs.length > 1;
+    allLegend.innerHTML = specs
+      .map((s) => `<span><i class="ldot" style="background:${s.color}"></i>${s.name}</span>`)
+      .join("");
+    allLegend.classList.toggle("hidden", !multi);
+    allBtn.textContent = selectedKeys.size === ALL_KEYS.length ? "Focus ISS" : "All Sats (8)";
+
+    const N = 220;
+    activeSats = specs.map((spec) => {
+      const track = [];
+      let maxEl = -90;
+      let visCount = 0;
+      for (let i = 0; i <= N; i++) {
+        const tMin = (i / N) * 180;
+        const pt = subSatPoint(spec.alt, spec.inc, spec.raan, tMin * 60 + (spec.phaseOffset || 0));
+        const el = elevationDeg(pt.lat, pt.lon, spec.alt);
+        if (el > maxEl) maxEl = el;
+        if (el >= 10) visCount++;
+        track.push({ tMin, lat: pt.lat, lon: pt.lon, el });
+      }
+      return { ...spec, track, maxEl, visPct: (visCount / N) * 100 };
+    });
+
+    if (multi) {
+      const regimes = [...new Set(activeSats.map((s) => (s.alt < 2000 ? "LEO" : s.alt < 35000 ? "MEO" : "GEO")))];
+      const alts = activeSats.map((s) => s.alt);
+      const minAlt = Math.min(...alts);
+      const maxAlt = Math.max(...alts);
+      altVal.textContent = `${Math.round(minAlt).toLocaleString()}–${Math.round(maxAlt).toLocaleString()} km`;
+      incVal.textContent = "Multi-Inc";
+      raanVal.textContent = "Multi-Plane";
+      kpiRegime.textContent = regimes.join("+");
+      globeBadge.textContent = `${activeSats.length} Satellites Active`;
+      kpiPeriod.textContent = `T = ${(periodSec(minAlt) / 60).toFixed(0)}m–${(periodSec(maxAlt) / 60).toFixed(0)}m`;
+      kpiVel.textContent = `${orbitVel(maxAlt).toFixed(2)}–${orbitVel(minAlt).toFixed(2)} km/s`;
+      kpiFoot.textContent = `${Math.round(footprintKm(minAlt)).toLocaleString()}–${Math.round(footprintKm(maxAlt)).toLocaleString()} km`;
+      passSummary.textContent = `${activeSats.length} orbits overlaid over Shah Alam`;
+    } else {
+      const s = activeSats[0];
+      const regime = s.alt < 2000 ? "LEO" : s.alt < 35000 ? "MEO" : "GEO";
+      altSlider.value = String(s.alt);
+      incSlider.value = String(s.inc);
+      raanSlider.value = String(s.raan);
+      altVal.textContent = `${Math.round(s.alt).toLocaleString()} km`;
+      incVal.textContent = `${s.inc.toFixed(1)}°`;
+      raanVal.textContent = `${s.raan.toFixed(1)}°`;
+      kpiRegime.textContent = regime;
+      globeBadge.textContent = `${s.name} · ${regime}`;
+      kpiPeriod.textContent = `T = ${(periodSec(s.alt) / 60).toFixed(1)} min`;
+      kpiVel.textContent = `${orbitVel(s.alt).toFixed(2)} km/s`;
+      kpiFoot.textContent = `${Math.round(footprintKm(s.alt)).toLocaleString()} km`;
+      passSummary.textContent = `3-Hr Max Elevation: ${s.maxEl.toFixed(1)}° · Visible (>10°): ${s.visPct.toFixed(1)}%`;
+    }
     drawElevationGraph();
   }
 
-  // 3D sphere projection helper (lat/lon in deg, radius scale)
   function project3D(latDeg, lonDeg, rScale, R, cx, cy) {
     const lat = (latDeg * Math.PI) / 180;
     const lon = (lonDeg * Math.PI) / 180 + yaw;
@@ -194,7 +285,6 @@ export function initOrbitsLab() {
     const y0 = Math.sin(lat) * rScale;
     const z0 = Math.cos(lat) * Math.cos(lon) * rScale;
 
-    // Tilt by pitch around X axis
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
     const y1 = y0 * cp - z0 * sp;
@@ -203,46 +293,67 @@ export function initOrbitsLab() {
     return { x: cx + x0 * R, y: cy - y1 * R, z: z1 };
   }
 
-  function drawGlobe(p, curPt, curEl) {
+  function orbitRingScale(alt) {
+    if (alt < 1500) return 1.10 + (alt / 1500) * 0.16;
+    if (alt < 25000) return 1.48 + ((alt - 20000) / 5000) * 0.12;
+    return 1.84;
+  }
+
+  function drawGlobe(liveStates) {
     const ctx = globeCanvas.getContext("2d");
     const w = globeCanvas.width;
     const h = globeCanvas.height;
     const cx = w / 2;
     const cy = h / 2;
-    const R = 104;
+    const multi = liveStates.length > 1;
+    const R = multi ? 92 : 104;
 
     ctx.clearRect(0, 0, w, h);
 
-    // Space stars
     for (const s of stars3D) {
       ctx.fillStyle = `rgba(210,230,255,${s.a})`;
       ctx.fillRect(s.x, s.y, s.r, s.r);
     }
 
-    // Visual orbital radius (log-compressed so LEO, MEO & GEO all fit beautifully on screen!)
-    const orbitRScale = 1.0 + 0.16 * Math.log10(1 + p.alt / 180);
+    const satRings = liveStates.map((st) => {
+      const rScale = orbitRingScale(st.sat.alt);
+      const pts = [];
+      if (st.sat.alt >= 35500 && st.sat.inc < 1.0) {
+        for (let k = 0; k <= 96; k++) {
+          pts.push(project3D(0, -180 + (k / 96) * 360, rScale, R, cx, cy));
+        }
+      } else {
+        const T = periodSec(st.sat.alt);
+        for (let k = 0; k <= 96; k++) {
+          const pt = subSatPoint(
+            st.sat.alt,
+            st.sat.inc,
+            st.sat.raan,
+            simTimeSec + (st.sat.phaseOffset || 0) + (k / 96) * T
+          );
+          pts.push(project3D(pt.lat, pt.lon, rScale, R, cx, cy));
+        }
+      }
+      return { st, rScale, pts };
+    });
 
-    // Compute 3D orbital ring points (in rotating ECEF-instantaneous view)
-    const ringPts = [];
-    const T = periodSec(p.alt);
-    for (let k = 0; k <= 96; k++) {
-      const pt = subSatPoint(p.alt, p.inc, p.raan, simTimeSec + (k / 96) * T);
-      ringPts.push(project3D(pt.lat, pt.lon, orbitRScale, R, cx, cy));
-    }
-
-    // Draw BACK half of orbital ring (behind Earth)
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.3)";
-    ctx.lineWidth = 1.6;
-    for (let k = 0; k < ringPts.length - 1; k++) {
-      if (ringPts[k].z < 0 && ringPts[k + 1].z < 0) {
-        ctx.beginPath();
-        ctx.moveTo(ringPts[k].x, ringPts[k].y);
-        ctx.lineTo(ringPts[k + 1].x, ringPts[k + 1].y);
-        ctx.stroke();
+    // 1. Back halves of rings
+    for (const { st, pts } of satRings) {
+      ctx.strokeStyle = st.sat.color;
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = multi ? 1.2 : 1.7;
+      for (let k = 0; k < pts.length - 1; k++) {
+        if (pts[k].z < 0 && pts[k + 1].z < 0) {
+          ctx.beginPath();
+          ctx.moveTo(pts[k].x, pts[k].y);
+          ctx.lineTo(pts[k + 1].x, pts[k + 1].y);
+          ctx.stroke();
+        }
       }
     }
+    ctx.globalAlpha = 1;
 
-    // Atmospheric rim glow
+    // 2. Earth
     const atmo = ctx.createRadialGradient(cx, cy, R * 0.85, cx, cy, R * 1.18);
     atmo.addColorStop(0, "rgba(56, 189, 248, 0.0)");
     atmo.addColorStop(0.75, "rgba(56, 189, 248, 0.25)");
@@ -252,7 +363,6 @@ export function initOrbitsLab() {
     ctx.arc(cx, cy, R * 1.18, 0, Math.PI * 2);
     ctx.fill();
 
-    // Earth ocean sphere
     const earthGrad = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.35, R * 0.12, cx, cy, R);
     earthGrad.addColorStop(0, "#13406b");
     earthGrad.addColorStop(0.6, "#0a2240");
@@ -265,7 +375,6 @@ export function initOrbitsLab() {
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Graticule (equator + meridians)
     ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
     ctx.lineWidth = 0.8;
     for (const lat of [-60, -30, 0, 30, 60]) {
@@ -280,7 +389,6 @@ export function initOrbitsLab() {
       ctx.stroke();
     }
 
-    // Continents on front hemisphere
     ctx.strokeStyle = "rgba(52, 211, 153, 0.62)";
     ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
     ctx.lineWidth = 1.1;
@@ -301,7 +409,6 @@ export function initOrbitsLab() {
       }
     }
 
-    // Shah Alam Ground Station 3D Beacon
     const gs3D = project3D(SHAH_ALAM.lat, SHAH_ALAM.lon, 1.01, R, cx, cy);
     if (gs3D.z > 0) {
       ctx.fillStyle = "#34d399";
@@ -316,55 +423,68 @@ export function initOrbitsLab() {
       ctx.fillText("Shah Alam", gs3D.x + 7, gs3D.y + 3);
     }
 
-    // Draw FRONT half of orbital ring
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2.1;
-    for (let k = 0; k < ringPts.length - 1; k++) {
-      if (ringPts[k].z >= 0 || ringPts[k + 1].z >= 0) {
-        ctx.beginPath();
-        ctx.moveTo(ringPts[k].x, ringPts[k].y);
-        ctx.lineTo(ringPts[k + 1].x, ringPts[k + 1].y);
-        ctx.stroke();
+    // 3. Front halves of rings
+    for (const { st, pts } of satRings) {
+      ctx.strokeStyle = st.sat.color;
+      ctx.globalAlpha = multi ? 0.72 : 0.95;
+      ctx.lineWidth = multi ? 1.5 : 2.2;
+      for (let k = 0; k < pts.length - 1; k++) {
+        if (pts[k].z >= 0 || pts[k + 1].z >= 0) {
+          ctx.beginPath();
+          ctx.moveTo(pts[k].x, pts[k].y);
+          ctx.lineTo(pts[k + 1].x, pts[k + 1].y);
+          ctx.stroke();
+        }
       }
     }
+    ctx.globalAlpha = 1;
 
-    // Satellite 3D marker & RF beam to Shah Alam when in view
-    const sat3D = project3D(curPt.lat, curPt.lon, orbitRScale, R, cx, cy);
-    if (curEl >= 10 && gs3D.z > 0) {
-      ctx.strokeStyle = "rgba(52, 211, 153, 0.85)";
-      ctx.setLineDash([4, 3]);
-      ctx.lineWidth = 2;
+    // 4. Satellites + RF beams
+    for (const { st, rScale } of satRings) {
+      const sat3D = project3D(st.pt.lat, st.pt.lon, rScale, R, cx, cy);
+      if (st.el >= 10 && gs3D.z > 0) {
+        ctx.strokeStyle = st.sat.color;
+        ctx.globalAlpha = 0.65;
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sat3D.x, sat3D.y);
+        ctx.lineTo(gs3D.x, gs3D.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.save();
+      ctx.translate(sat3D.x, sat3D.y);
+      ctx.fillStyle = st.sat.color;
+      ctx.fillRect(-8, -2, 16, 4);
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = st.sat.color;
+      ctx.shadowBlur = 9;
       ctx.beginPath();
-      ctx.moveTo(sat3D.x, sat3D.y);
-      ctx.lineTo(gs3D.x, gs3D.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      if (multi) {
+        ctx.font = '600 9px "JetBrains Mono", monospace';
+        ctx.fillStyle = st.sat.color;
+        ctx.fillText(st.sat.name, 10, 3);
+      }
+      ctx.restore();
     }
-
-    // Satellite icon (solar wings + gold core)
-    ctx.save();
-    ctx.translate(sat3D.x, sat3D.y);
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillRect(-11, -2.5, 22, 5);
-    ctx.fillStyle = "#f59e0b";
-    ctx.shadowColor = "#f59e0b";
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.arc(0, 0, 4.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
   }
 
-  function drawGroundTrack(p, curPt, curEl) {
+  function drawGroundTrack(liveStates) {
     const ctx = mapCanvas.getContext("2d");
     const w = mapCanvas.width;
     const h = mapCanvas.height;
+    const multi = liveStates.length > 1;
     ctx.clearRect(0, 0, w, h);
 
     const toX = (lon) => ((lon + 180) / 360) * w;
     const toY = (lat) => ((90 - lat) / 180) * h;
 
-    // Grid
     ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
     ctx.lineWidth = 1;
     for (let lon = -150; lon <= 150; lon += 30) {
@@ -375,11 +495,9 @@ export function initOrbitsLab() {
       const y = toY(lat);
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
     }
-    // Equator highlight
     ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
     ctx.beginPath(); ctx.moveTo(0, toY(0)); ctx.lineTo(w, toY(0)); ctx.stroke();
 
-    // Continents
     ctx.fillStyle = "rgba(16, 185, 129, 0.15)";
     ctx.strokeStyle = "rgba(52, 211, 153, 0.5)";
     ctx.lineWidth = 1.2;
@@ -394,37 +512,58 @@ export function initOrbitsLab() {
       ctx.stroke();
     }
 
-    // Sinusoidal 3-hour ground track (break line on ±180° date-line wrap)
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.8)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i < trackCache.length; i++) {
-      const pt = trackCache[i];
-      const prev = i > 0 ? trackCache[i - 1] : null;
-      if (!prev || Math.abs(pt.lon - prev.lon) > 120) {
-        ctx.moveTo(toX(pt.lon), toY(pt.lat));
-      } else {
-        ctx.lineTo(toX(pt.lon), toY(pt.lat));
+    for (const st of liveStates) {
+      ctx.strokeStyle = st.sat.color;
+      ctx.globalAlpha = multi ? 0.56 : 0.85;
+      ctx.lineWidth = multi ? 1.35 : 2.1;
+      ctx.beginPath();
+      for (let i = 0; i < st.sat.track.length; i++) {
+        const pt = st.sat.track[i];
+        const prev = i > 0 ? st.sat.track[i - 1] : null;
+        if (!prev || Math.abs(pt.lon - prev.lon) > 120) {
+          ctx.moveTo(toX(pt.lon), toY(pt.lat));
+        } else {
+          ctx.lineTo(toX(pt.lon), toY(pt.lat));
+        }
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    for (const st of liveStates) {
+      const sx = toX(st.pt.lon);
+      const sy = toY(st.pt.lat);
+      const footDeg = (footprintKm(st.sat.alt) / R_EARTH) * (180 / Math.PI);
+      const rx = Math.min(w * 0.42, (footDeg / 360) * w);
+      const ry = Math.min(h * 0.45, (footDeg / 180) * h);
+
+      ctx.fillStyle = st.sat.color;
+      ctx.globalAlpha = multi ? 0.06 : 0.16;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = st.sat.color;
+      ctx.globalAlpha = multi ? 0.45 : 0.9;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = st.sat.color;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      if (multi) {
+        ctx.font = '700 9.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = st.sat.color;
+        ctx.fillText(st.sat.name, sx + 7, sy + 3);
       }
     }
-    ctx.stroke();
 
-    // Coverage footprint circle around live satellite
-    const sx = toX(curPt.lon);
-    const sy = toY(curPt.lat);
-    const footDeg = (footprintKm(p.alt) / R_EARTH) * (180 / Math.PI);
-    const rx = (footDeg / 360) * w;
-    const ry = (footDeg / 180) * h;
-
-    ctx.fillStyle = curEl >= 10 ? "rgba(52, 211, 153, 0.16)" : "rgba(56, 189, 248, 0.14)";
-    ctx.strokeStyle = curEl >= 10 ? "#34d399" : "#38bdf8";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, Math.min(w * 0.42, rx), Math.min(h * 0.45, ry), 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Shah Alam Ground Station Pin
     const gx = toX(SHAH_ALAM.lon);
     const gy = toY(SHAH_ALAM.lat);
     ctx.fillStyle = "#34d399";
@@ -437,21 +576,13 @@ export function initOrbitsLab() {
     ctx.font = '700 11px "Inter", sans-serif';
     ctx.fillStyle = "#a7f3d0";
     ctx.fillText("🇲🇾 Shah Alam", gx + 8, gy - 6);
-
-    // Live satellite dot
-    ctx.fillStyle = "#f59e0b";
-    ctx.beginPath();
-    ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
   }
 
   function drawElevationGraph() {
     const ctx = elevCanvas.getContext("2d");
     const w = elevCanvas.width;
     const h = elevCanvas.height;
+    const multi = activeSats.length > 1;
     ctx.clearRect(0, 0, w, h);
 
     const padL = 46, padR = 16, padT = 16, padB = 28;
@@ -459,7 +590,6 @@ export function initOrbitsLab() {
     const toX = (tMin) => padL + (tMin / 180) * pw;
     const toY = (el) => padT + ((90 - Math.max(-20, el)) / 110) * ph;
 
-    // Horizon 10° mask line
     const y10 = toY(10);
     ctx.strokeStyle = "rgba(52, 211, 153, 0.55)";
     ctx.setLineDash([5, 4]);
@@ -478,33 +608,34 @@ export function initOrbitsLab() {
       ctx.fillText(`+${m}m`, toX(m), h - 8);
     }
 
-    // Fill visible pass lobes (>10°)
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(padL, padT, pw, y10 - padT);
-    ctx.clip();
-    ctx.beginPath();
-    ctx.moveTo(toX(0), y10);
-    for (const pt of trackCache) ctx.lineTo(toX(pt.tMin), toY(pt.el));
-    ctx.lineTo(toX(180), y10);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(52, 211, 153, 0.25)";
-    ctx.fill();
-    ctx.restore();
+    for (const sat of activeSats) {
+      if (!multi) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, padT, pw, y10 - padT);
+        ctx.clip();
+        ctx.beginPath();
+        ctx.moveTo(toX(0), y10);
+        for (const pt of sat.track) ctx.lineTo(toX(pt.tMin), toY(pt.el));
+        ctx.lineTo(toX(180), y10);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(52, 211, 153, 0.24)";
+        ctx.fill();
+        ctx.restore();
+      }
 
-    // Elevation curve
-    ctx.beginPath();
-    trackCache.forEach((pt, idx) => {
-      const x = toX(pt.tMin);
-      const y = toY(pt.el);
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
+      ctx.beginPath();
+      sat.track.forEach((pt, idx) => {
+        const x = toX(pt.tMin);
+        const y = toY(pt.el);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = sat.color;
+      ctx.lineWidth = multi ? 1.75 : 2.3;
+      ctx.stroke();
+    }
 
-    // Live simulation time cursor
     const curMin = (simTimeSec / 60) % 180;
     const cx = toX(curMin);
     ctx.strokeStyle = "#f59e0b";
@@ -513,40 +644,89 @@ export function initOrbitsLab() {
   }
 
   function tick() {
-    const p = getParams();
+    const warp = parseFloat(warpSlider.value);
     if (running) {
-      simTimeSec += 0.016 * p.warp * 6;
+      simTimeSec += 0.016 * warp * 6;
     }
-    const curPt = subSatPoint(p.alt, p.inc, p.raan, simTimeSec);
-    const curEl = elevationDeg(curPt.lat, curPt.lon, p.alt);
 
-    kpiEl.textContent = `${curEl.toFixed(1)}°`;
-    kpiSubpt.textContent = `${curPt.lat.toFixed(1)}°N, ${curPt.lon.toFixed(1)}°E`;
+    const liveStates = activeSats.map((sat) => {
+      const pt = subSatPoint(sat.alt, sat.inc, sat.raan, simTimeSec + (sat.phaseOffset || 0));
+      const el = elevationDeg(pt.lat, pt.lon, sat.alt);
+      return { sat, pt, el };
+    });
 
-    const inView = curEl >= 10;
-    kpiLosCard.className = "card kpi-card " + (inView ? "ok-card" : "");
-    kpiLos.textContent = inView ? "IN VIEW (AOS)" : "OUT OF VIEW";
-    kpiLos.className = "kpi-value mono " + (inView ? "emerald-txt" : "muted");
-    kpiLosSub.textContent = inView ? "Active downlink over Shah Alam!" : "Below 10° horizon mask";
+    if (liveStates.length > 1) {
+      const visible = liveStates.filter((s) => s.el >= 10);
+      const best = liveStates.reduce((a, b) => (b.el > a.el ? b : a), liveStates[0]);
+      kpiEl.textContent = `${best.el.toFixed(1)}°`;
+      kpiSubpt.textContent = `Highest: ${best.sat.name}`;
+      kpiLosCard.className = "card kpi-card " + (visible.length > 0 ? "ok-card" : "");
+      kpiLos.textContent = `${visible.length} / ${liveStates.length} IN VIEW`;
+      kpiLos.className = "kpi-value mono " + (visible.length > 0 ? "emerald-txt" : "muted");
+      kpiLosSub.textContent = visible.length > 0 ? visible.map((v) => v.sat.name).join(", ") : "Waiting for AOS > 10°";
+    } else if (liveStates.length === 1) {
+      const st = liveStates[0];
+      kpiEl.textContent = `${st.el.toFixed(1)}°`;
+      kpiSubpt.textContent = `${st.pt.lat.toFixed(1)}°N, ${st.pt.lon.toFixed(1)}°E`;
+      const inView = st.el >= 10;
+      kpiLosCard.className = "card kpi-card " + (inView ? "ok-card" : "");
+      kpiLos.textContent = inView ? "IN VIEW (AOS)" : "OUT OF VIEW";
+      kpiLos.className = "kpi-value mono " + (inView ? "emerald-txt" : "muted");
+      kpiLosSub.textContent = inView ? "Active downlink over Shah Alam!" : "Below 10° horizon mask";
+    }
 
-    drawGlobe(p, curPt, curEl);
-    drawGroundTrack(p, curPt, curEl);
+    drawGlobe(liveStates);
+    drawGroundTrack(liveStates);
     drawElevationGraph();
     requestAnimationFrame(tick);
   }
 
-  presetSel.addEventListener("change", () => {
-    const pr = SAT_PRESETS[presetSel.value];
-    if (!pr) return;
-    altSlider.value = String(pr.alt);
-    incSlider.value = String(pr.inc);
-    raanSlider.value = String(pr.raan);
+  function applySelection(val) {
+    customSingle = false;
+    if (val === "all") {
+      selectedKeys = new Set(ALL_KEYS);
+    } else if (val === "leo") {
+      selectedKeys = new Set(ALL_KEYS.filter((k) => SAT_PRESETS[k].regime === "LEO"));
+    } else if (val === "meo") {
+      selectedKeys = new Set(ALL_KEYS.filter((k) => SAT_PRESETS[k].regime === "MEO"));
+    } else if (val === "geo") {
+      selectedKeys = new Set(["measat"]);
+    } else if (SAT_PRESETS[val]) {
+      selectedKeys = new Set([val]);
+      const pr = SAT_PRESETS[val];
+      altSlider.value = String(pr.alt);
+      incSlider.value = String(pr.inc);
+      raanSlider.value = String(pr.raan);
+    }
     simTimeSec = 0;
-    rebuildTrack();
+    rebuildTracks();
+  }
+
+  presetSel.addEventListener("change", () => applySelection(presetSel.value));
+
+  allBtn.addEventListener("click", () => {
+    if (selectedKeys.size === ALL_KEYS.length) {
+      presetSel.value = "iss";
+      applySelection("iss");
+    } else {
+      presetSel.value = "all";
+      applySelection("all");
+    }
   });
 
-  [altSlider, incSlider, raanSlider, warpSlider].forEach((el) => {
-    el.addEventListener("input", rebuildTrack);
+  [altSlider, incSlider, raanSlider].forEach((el) => {
+    el.addEventListener("input", () => {
+      if (selectedKeys.size !== 1) {
+        selectedKeys = new Set(["iss"]);
+        presetSel.value = "iss";
+      }
+      customSingle = true;
+      rebuildTracks();
+    });
+  });
+
+  warpSlider.addEventListener("input", () => {
+    warpVal.textContent = `${warpSlider.value}×`;
   });
 
   playBtn.addEventListener("click", () => {
@@ -554,6 +734,7 @@ export function initOrbitsLab() {
     playBtn.textContent = running ? "Pause Orbit" : "Resume Orbit";
   });
 
-  rebuildTrack();
+  presetSel.value = "all";
+  applySelection("all");
   tick();
 }

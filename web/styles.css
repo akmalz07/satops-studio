@@ -258,6 +258,51 @@ html, body {
 .badge.gold { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
 .badge.rose { background: rgba(251, 113, 133, 0.2); color: #fda4af; }
 .badge.violet { background: rgba(167, 139, 250, 0.2); color: #d8b4fe; }
+.hidden { display: none !important; }
+.orbit-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.76rem;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.ldot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.sat-chip-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.12);
+}
+.sat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.sat-chip:hover { color: var(--text); border-color: var(--border-hi); }
+.sat-chip.active {
+  color: #fff;
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.55);
+}
 
 .studio-footer {
   max-width: 1320px;
