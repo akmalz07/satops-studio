@@ -2,9 +2,9 @@
  * SatOps Studio main entry point.
  */
 
-import { initOrbitsLab } from "./orbits-ui.js";
-import { initDebrisLab } from "./debris-ui.js";
-import { initRFLinkLab } from "./rflink-ui.js";
+import { initOrbitsLab } from "./orbits-ui.js?v=2";
+import { initDebrisLab } from "./debris-ui.js?v=2";
+import { initRFLinkLab } from "./rflink-ui.js?v=2";
 
 function activateTab(tabId) {
   document.querySelectorAll(".nav-tab").forEach((btn) => {

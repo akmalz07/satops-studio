@@ -10,13 +10,13 @@ const OMEGA_E = 7.2921159e-5;
 const SHAH_ALAM = { lat: 3.0738, lon: 101.5183, name: "Shah Alam, MY" };
 
 const SAT_PRESETS = {
-  iss: { name: "ISS", regime: "LEO", alt: 420, inc: 51.6, raan: 101.5, phaseOffset: 0, color: "#38bdf8" },
-  starlink: { name: "Starlink", regime: "LEO", alt: 550, inc: 53.0, raan: 138.0, phaseOffset: 1650, color: "#60a5fa" },
-  razak: { name: "RazakSAT", regime: "LEO", alt: 685, inc: 9.0, raan: 101.5, phaseOffset: 900, color: "#34d399" },
-  noaa: { name: "NOAA-20", regime: "LEO", alt: 830, inc: 98.7, raan: 101.5, phaseOffset: 2400, color: "#a78bfa" },
-  tiangong: { name: "Tiangong", regime: "LEO", alt: 390, inc: 41.5, raan: 74.0, phaseOffset: 3100, color: "#f472b6" },
-  gps: { name: "GPS III", regime: "MEO", alt: 20200, inc: 55.0, raan: 101.5, phaseOffset: 6500, color: "#fb923c" },
-  galileo: { name: "Galileo", regime: "MEO", alt: 23222, inc: 56.0, raan: 215.0, phaseOffset: 14200, color: "#2dd4bf" },
+  iss: { name: "ISS", regime: "LEO", alt: 420, inc: 51.6, raan: 88.0, phaseOffset: 240, color: "#38bdf8" },
+  starlink: { name: "Starlink", regime: "LEO", alt: 550, inc: 53.0, raan: 126.0, phaseOffset: 760, color: "#60a5fa" },
+  razak: { name: "RazakSAT", regime: "LEO", alt: 685, inc: 9.0, raan: 98.0, phaseOffset: 380, color: "#34d399" },
+  noaa: { name: "NOAA-20", regime: "LEO", alt: 830, inc: 98.7, raan: 112.0, phaseOffset: 540, color: "#a78bfa" },
+  tiangong: { name: "Tiangong", regime: "LEO", alt: 390, inc: 41.5, raan: 66.0, phaseOffset: 980, color: "#f472b6" },
+  gps: { name: "GPS III", regime: "MEO", alt: 20200, inc: 55.0, raan: 80.0, phaseOffset: 4200, color: "#fb923c" },
+  galileo: { name: "Galileo", regime: "MEO", alt: 23222, inc: 56.0, raan: 145.0, phaseOffset: 9400, color: "#2dd4bf" },
   measat: { name: "MEASAT-3d", regime: "GEO", alt: 35786, inc: 0.1, raan: 91.5, phaseOffset: 0, color: "#facc15" },
 };
 
