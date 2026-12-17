@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SatOps Studio — 3D Space Orbits, Malaysia Ground-Track, Debris Radar &amp; RF Link</title>
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <div class="ops-glow ops-glow-1"></div>
+  <div class="ops-glow ops-glow-2"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="sat-logo" aria-hidden="true">
+        <svg viewBox="0 0 38 38" width="36" height="36">
+          <circle cx="19" cy="19" r="9" fill="#0f2942" stroke="#38bdf8" stroke-width="1.8"/>
+          <ellipse cx="19" cy="19" rx="16.5" ry="6.5" fill="none" stroke="#34d399" stroke-width="1.6" transform="rotate(-28 19 19)"/>
+          <rect x="28" y="9" width="6" height="4" rx="1" fill="#f59e0b"/>
+        </svg>
+      </div>
+      <div>
+        <h1>SatOps Studio</h1>
+        <p class="brand-sub">Satellite Operations, Space Debris &amp; Malaysia Ground-Track Control</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist" aria-label="Satellite operations modules">
+      <button class="nav-tab active" data-tab="orbits" role="tab" aria-selected="true">
+        <span class="tab-dot cyan"></span>3D Orbit &amp; Malaysia Ground-Track
+      </button>
+      <button class="nav-tab" data-tab="debris" role="tab" aria-selected="false">
+        <span class="tab-dot rose"></span>Space Debris &amp; Kessler Radar
+      </button>
+      <button class="nav-tab" data-tab="rflink" role="tab" aria-selected="false">
+        <span class="tab-dot violet"></span>RF Link Budget &amp; Doppler
+      </button>
+    </nav>
+
+    <div class="status-pill">
+      <span class="pulse"></span>
+      <span>GS: Shah Alam (3.07°N, 101.52°E)</span>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <!-- ==================== TAB 1: 3D ORBIT & MALAYSIA GROUND-TRACK ==================== -->
+    <section id="tab-orbits" class="tab-panel active">
+      <div class="panel-header">
+        <div>
+          <h2>3D Space Orbit Visualizer &amp; Malaysia Ground-Track</h2>
+          <p>Inspect LEO, MEO, and GEO satellite orbits around a draggable <strong>3D Earth</strong>, track sinusoidal ground-tracks and coverage footprints over <strong>Shah Alam, Malaysia</strong>, and read live pass elevation graphs.</p>
+        </div>
+        <div class="toolbar-inline">
+          <select id="sat-preset" class="control-select" aria-label="Satellite mission preset">
+            <option value="all" selected>🌐 All Orbits &amp; All Satellites (LEO + MEO + GEO · 8 Sats)</option>
+            <option value="leo">🛰️ All LEO Satellites (ISS, Starlink, RazakSAT, NOAA-20, Tiangong)</option>
+            <option value="meo">🧭 All MEO Navigation (GPS III, Galileo)</option>
+            <option value="geo">📡 GEO Over Malaysia (MEASAT-3d · 91.5°E)</option>
+            <option value="iss">ISS — International Space Station (LEO 420 km · 51.6°)</option>
+            <option value="starlink">Starlink — Broadband LEO Shell (550 km · 53.0°)</option>
+            <option value="razak">RazakSAT-EO — Malaysia Near-Equatorial (LEO 685 km · 9.0°)</option>
+            <option value="noaa">NOAA-20 — Sun-Synchronous Weather (LEO 830 km · 98.7°)</option>
+            <option value="tiangong">Tiangong CSS — Space Station (LEO 390 km · 41.5°)</option>
+            <option value="gps">GPS III — US Navigation (MEO 20,200 km · 55.0°)</option>
+            <option value="galileo">Galileo — EU Navigation (MEO 23,222 km · 56.0°)</option>
+            <option value="measat">MEASAT-3d — Malaysia Geostationary (GEO 35,786 km · 91.5°E)</option>
+          </select>
+          <button id="btn-all-orbits" class="btn btn-ghost">All Sats (8)</button>
+          <button id="orbit-play" class="btn btn-primary">Pause Orbit</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sat-chip-bar" id="sat-toggle-bar" aria-label="Toggle individual satellites"></div>
+        <div class="sliders-grid-4" style="margin-top:12px">
+          <label class="slider-field">
+            <div class="slider-label"><span>Altitude (h)</span><strong class="mono cyan-txt" id="orb-alt-val">420 km</strong></div>
+            <input id="orb-alt" type="range" min="250" max="35786" step="50" value="420" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Inclination (i)</span><strong class="mono gold-txt" id="orb-inc-val">51.6°</strong></div>
+            <input id="orb-inc" type="range" min="0" max="105" step="0.5" value="51.6" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Ascending Node (RAAN)</span><strong class="mono" id="orb-raan-val">101.5°</strong></div>
+            <input id="orb-raan" type="range" min="-180" max="180" step="1" value="101.5" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Time Warp</span><strong class="mono emerald-txt" id="orb-warp-val">40×</strong></div>
+            <input id="orb-warp" type="range" min="5" max="180" step="5" value="40" />
+          </label>
+        </div>
+      </div>
+
+      <div class="kpi-grid-5">
+        <div class="card kpi-card">
+          <span class="kpi-label">Orbit Regime</span>
+          <span class="kpi-value mono cyan-txt" id="kpi-regime">LEO</span>
+          <span class="small muted" id="kpi-period">T = 92.8 min</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Orbital Velocity</span>
+          <span class="kpi-value mono gold-txt" id="kpi-vel">7.66 km/s</span>
+          <span class="small muted">Circular v = √(μ/r)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Coverage Footprint</span>
+          <span class="kpi-value mono" id="kpi-foot">1,430 km</span>
+          <span class="small muted">Radius above 10° mask</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Shah Alam Elevation</span>
+          <span class="kpi-value mono" id="kpi-el">0.0°</span>
+          <span class="small muted" id="kpi-subpt">Lat 0° · Lon 0°</span>
+        </div>
+        <div class="card kpi-card" id="kpi-los-card">
+          <span class="kpi-label">Malaysia Link Status</span>
+          <span class="kpi-value mono" id="kpi-los">OUT OF VIEW</span>
+          <span class="small muted" id="kpi-los-sub">Waiting for AOS &gt; 10°</span>
+        </div>
+      </div>
+
+      <div class="grid-orbit-main">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>3D Earth &amp; Space Orbit View</h3>
+              <span class="muted small">Drag to rotate Earth · Green beacon = Shah Alam, Malaysia</span>
+            </div>
+            <span class="badge cyan mono" id="globe-regime-badge">LEO Ring</span>
+          </div>
+          <canvas id="orbit-3d-canvas" width="460" height="390" class="full-canvas grab-canvas"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>2D World &amp; Malaysia Ground-Track Map</h3>
+              <span class="muted small">3-orbit sinusoidal ground-track with live coverage footprint &amp; Shah Alam station</span>
+            </div>
+            <span class="badge emerald mono" id="map-pass-badge">Shah Alam GS</span>
+          </div>
+          <canvas id="groundtrack-canvas" width="660" height="390" class="full-canvas"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Shah Alam Ground-Station Pass Elevation Graph (Next 3 Hours)</h3>
+            <span class="muted small">Green shaded zones indicate usable communication windows above 10° minimum elevation mask (AOS → Max El → LOS)</span>
+          </div>
+          <div class="toolbar-inline">
+            <div id="all-orbit-legend" class="orbit-legend hidden">
+              <span><i class="ldot" style="background:#38bdf8"></i>ISS</span>
+              <span><i class="ldot" style="background:#34d399"></i>RazakSAT</span>
+              <span><i class="ldot" style="background:#a78bfa"></i>NOAA-20</span>
+              <span><i class="ldot" style="background:#fb923c"></i>GPS III</span>
+              <span><i class="ldot" style="background:#facc15"></i>MEASAT-3d</span>
+            </div>
+            <span class="mono small muted" id="pass-summary">Max Elevation: 0°</span>
+          </div>
+        </div>
+        <canvas id="elevation-graph-canvas" width="1120" height="190" class="full-canvas"></canvas>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SPACE DEBRIS & KESSLER RADAR ==================== -->
+    <section id="tab-debris" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Space Debris Conjunction Radar &amp; Kessler Syndrome Lab</h2>
+          <p>Monitor close-approach orbital debris around a 550 km LEO satellite, fire a thruster <strong>Collision Avoidance Maneuver (Δv)</strong> to drop collision probability, and simulate 80-year <strong>Kessler Syndrome</strong> cascades.</p>
+        </div>
+        <div class="toolbar-inline">
+          <button id="btn-fire-burn" class="btn btn-primary">🔥 Execute Avoidance Burn (Δv)</button>
+          <button id="btn-new-conjunction" class="btn btn-danger-ghost">Inject New Red Conjunction</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid-4">
+        <div class="card kpi-card" id="deb-status-card">
+          <span class="kpi-label">Conjunction Alert</span>
+          <span class="kpi-value mono rose-txt" id="deb-alert">RED ALERT</span>
+          <span class="small muted" id="deb-alert-sub">Maneuver required (Pc &gt; 10⁻⁴)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Predicted Miss Distance</span>
+          <span class="kpi-value mono" id="deb-miss">85 m</span>
+          <span class="small muted">TCA in 0.5 orbits</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Collision Probability P<sub>c</sub></span>
+          <span class="kpi-value mono rose-txt" id="deb-pc">6.1e-3</span>
+          <span class="small muted">2D Gaussian conjunction</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">80-Yr Kessler Forecast</span>
+          <span class="kpi-value mono amber-txt" id="deb-kess-status">CASCADE RISK</span>
+          <span class="small muted" id="deb-kess-final">Final: 0 fragments</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sliders-grid-5">
+          <label class="slider-field">
+            <div class="slider-label"><span>Avoidance Burn Δv</span><strong class="mono emerald-txt" id="deb-dv-val">0.35 m/s</strong></div>
+            <input id="deb-dv" type="range" min="0.05" max="1.50" step="0.05" value="0.35" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Radar Debris Shell</span><strong class="mono rose-txt" id="deb-field-val">90 obj</strong></div>
+            <input id="deb-field" type="range" min="25" max="180" step="5" value="90" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Annual Launches</span><strong class="mono gold-txt" id="deb-launch-val">200 /yr</strong></div>
+            <input id="deb-launch" type="range" min="40" max="400" step="20" value="200" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Deorbit Drag Rate</span><strong class="mono cyan-txt" id="deb-drag-val">3.0% /yr</strong></div>
+            <input id="deb-drag" type="range" min="1.0" max="10.0" step="0.5" value="3.0" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Active Removal (ADR)</span><strong class="mono violet-txt" id="deb-adr-val">0 /yr</strong></div>
+            <input id="deb-adr" type="range" min="0" max="200" step="10" value="0" />
+          </label>
+        </div>
+      </div>
+
+      <div class="grid-2-col">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Live LEO Orbital Shell Collision Radar</h3>
+              <span class="muted small">Active satellite (cyan) + thruster-raised orbit (green) vs. high-velocity debris shell (red)</span>
+            </div>
+            <span class="badge rose mono" id="radar-mode-badge">Conjunction Active</span>
+          </div>
+          <canvas id="debris-radar-canvas" width="540" height="360" class="full-canvas"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Kessler Syndrome 80-Year Debris Projection Graph</h3>
+              <span class="muted small">Quadratic collisional cascading vs. Active Debris Removal (ADR) &amp; 5-year deorbit rules</span>
+            </div>
+            <span class="badge gold mono" id="kessler-curve-badge">Unmitigated</span>
+          </div>
+          <canvas id="kessler-graph-canvas" width="560" height="360" class="full-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: RF LINK BUDGET & DOPPLER ==================== -->
+    <section id="tab-rflink" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Satellite RF Link Budget, Tropical Rain Fade &amp; Doppler Lab</h2>
+          <p>Design a real space-to-ground downlink into <strong>Shah Alam, Malaysia</strong>. Evaluate Free-Space Path Loss (FSPL), Malaysian monsoon rain attenuation on Ku/Ka bands, Shannon data capacity, and overhead pass Doppler S-curves.</p>
+        </div>
+        <div class="toolbar-inline">
+          <select id="rf-preset" class="control-select" aria-label="RF Band preset">
+            <option value="xband">X-Band Earth Observation (8.2 GHz · LEO 550 km)</option>
+            <option value="kuband">Ku-Band MEASAT Downlink (12.5 GHz · GEO 35,786 km)</option>
+            <option value="kaband">Ka-Band Broadband (20.0 GHz · LEO 550 km)</option>
+            <option value="sband">S-Band TT&amp;C Telemetry (2.2 GHz · LEO 685 km)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sliders-grid-6">
+          <label class="slider-field">
+            <div class="slider-label"><span>Carrier Freq</span><strong class="mono violet-txt" id="rf-freq-val">8.2 GHz</strong></div>
+            <input id="rf-freq" type="range" min="0.4" max="26.0" step="0.2" value="8.2" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Altitude</span><strong class="mono cyan-txt" id="rf-alt-val">550 km</strong></div>
+            <input id="rf-alt" type="range" min="350" max="35786" step="50" value="550" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Elevation Angle</span><strong class="mono" id="rf-el-val">35°</strong></div>
+            <input id="rf-el" type="range" min="5" max="90" step="1" value="35" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Tx Power</span><strong class="mono gold-txt" id="rf-tx-val">10 W</strong></div>
+            <input id="rf-tx" type="range" min="1" max="120" step="1" value="10" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Rx Dish Gain</span><strong class="mono emerald-txt" id="rf-rx-val">32 dBi</strong></div>
+            <input id="rf-rx" type="range" min="10" max="55" step="1" value="32" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Malaysia Rain</span><strong class="mono rose-txt" id="rf-rain-val">15 mm/hr</strong></div>
+            <input id="rf-rain" type="range" min="0" max="100" step="5" value="15" />
+          </label>
+        </div>
+      </div>
+
+      <div class="kpi-grid-5">
+        <div class="card kpi-card">
+          <span class="kpi-label">Slant Range ρ</span>
+          <span class="kpi-value mono cyan-txt" id="rf-range">916 km</span>
+          <span class="small muted" id="rf-fspl">FSPL: 170.0 dB</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Tropical Rain Fade</span>
+          <span class="kpi-value mono rose-txt" id="rf-rain-loss">0.4 dB</span>
+          <span class="small muted">Malaysian 4.5 km rain height</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Received SNR</span>
+          <span class="kpi-value mono violet-txt" id="rf-snr">16.2 dB</span>
+          <span class="small muted">Req. threshold: 8.0 dB</span>
+        </div>
+        <div class="card kpi-card" id="rf-margin-card">
+          <span class="kpi-label">Link Margin</span>
+          <span class="kpi-value mono emerald-txt" id="rf-margin">+8.2 dB</span>
+          <span class="small muted" id="rf-margin-sub">LINK CLOSED</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Shannon Capacity</span>
+          <span class="kpi-value mono gold-txt" id="rf-cap">108 Mbps</span>
+          <span class="small muted">20 MHz channel BW</span>
+        </div>
+      </div>
+
+      <div class="grid-2-col">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>RF Link Budget Waterfall Graph (dBW / dB)</h3>
+              <span class="muted small">Power flow from satellite transmitter through FSPL &amp; rain fade to ground receiver</span>
+            </div>
+          </div>
+          <canvas id="rf-waterfall-canvas" width="560" height="290" class="full-canvas"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Overhead Pass Doppler S-Curve &amp; Elevation Margin</h3>
+              <span class="muted small">Carrier frequency shift Δf(t) = −f₀ (v_radial / c) across an overhead LEO pass</span>
+            </div>
+            <span class="badge violet mono" id="rf-max-doppler">±180 kHz</span>
+          </div>
+          <canvas id="rf-doppler-canvas" width="560" height="290" class="full-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="studio-footer">
+    <span>SatOps Studio &middot; 3D Space Orbits, Shah Alam Ground-Track, Kessler Debris Radar &amp; Friis RF Link Budget Engineering.</span>
+    <span class="mono">Run Python tests: python -m unittest discover -s tests -v</span>
+  </footer>
+
+  <script type="module" src="js/main.js?v=2"></script>
+</body>
+</html>
